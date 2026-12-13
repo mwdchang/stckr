@@ -1,10 +1,8 @@
 /**
  * Stckr is really simple single column grid with drag and drop
- * interactions
+ * interactions.
  *
- * TODO:
- * - callback for switching order
- * - contaier resize
+ * Requires D3 v7+
  */
 function Stckr(element, config) {
   this.element = element;
@@ -13,24 +11,24 @@ function Stckr(element, config) {
   this.enabled = false;
 
   /*** configuration settings ***/
-  var config = config || {};
+  config = config || {};
   this.useDragHandle = config.useDragHandle || false;
   this.weightThreshold = config.weightThreshold || 0;
-  this.dragEndFn = config.dragEndFn || function(){};
+  this.dragEndFn = config.dragEndFn || function() {};
 
   /*** Helper functions ***/
-  this.getById = (id)=> {
-    return this.stack.find((t)=> { return t.trackId === id; });
+  this.getById = (id) => {
+    return this.stack.find((t) => t.trackId === id);
   };
-  this.getByOrder = (i)=> {
-    return this.stack.find((t)=> { return t.order === i; });
+  this.getByOrder = (i) => {
+    return this.stack.find((t) => t.order === i);
   };
   this.getIndex = (id) => {
-    return this.stack.findIndex((t)=> { return t.trackId === id; });
-  }
+    return this.stack.findIndex((t) => t.trackId === id);
+  };
 
-  this.height = ()=> { return parseInt(this.element.style('height'), 10); };
-  this.width = ()=> { return parseInt(this.element.style('width'), 10); };
+  this.height = () => { return parseFloat(this.element.style('height')) || 0; };
+  this.width = () => { return parseFloat(this.element.style('width')) || 0; };
 }
 
 
@@ -40,13 +38,13 @@ function Stckr(element, config) {
 Stckr.prototype.recalc = function() {
   var height = this.height();
   var totalWeight = 1;
-  
+
   if (this.stack.length > 0) {
     totalWeight = this.stack
       .map(function(t) { return t.weight; })
       .reduce(function(a, b) { return a+b; });
   }
-    
+
   if (this.weightThreshold === 0) {
     this.baseHeight = height / totalWeight;
   } else {
@@ -55,16 +53,16 @@ Stckr.prototype.recalc = function() {
 
   var start = parseFloat(this.element.style('padding-top')) || 0;
 
-
-  this.stack.map(d=>d.order).sort((a, b)=>{return a - b;}).forEach((d) => {
-    var track = this.stack.filter(function(t) { return t.order === d; })[0];
-    track.height = track.weight * this.baseHeight;
-    if (track.active === false) {
-      track.sy = start;
-    }
-    start += track.weight * this.baseHeight;
-  });
-
+  // Copy before sorting so the stack itself keeps its insertion order
+  this.stack.slice()
+    .sort(function(a, b) { return a.order - b.order; })
+    .forEach((track) => {
+      track.height = track.weight * this.baseHeight;
+      if (track.active === false) {
+        track.sy = start;
+      }
+      start += track.weight * this.baseHeight;
+    });
 };
 
 
@@ -80,8 +78,8 @@ Stckr.prototype.setWeightThreshold = function(weightThreshold) {
  */
 Stckr.prototype.modifyTrackWeight = function(id, weight) {
   this.disable();
-  let stack = this.getById(id);
-  stack.weight = weight;
+  var track = this.getById(id);
+  track.weight = weight;
   this._bind();
   this.enable();
 };
@@ -95,8 +93,7 @@ Stckr.prototype.modifyOrders = function(orders) {
   _this.disable();
   orders.forEach(function(o) {
     _this.getById(o.trackId).order = o.order;
-    console.log(o.trackId, o.order);
-  })
+  });
   _this._bind();
   _this.enable();
 };
@@ -133,7 +130,7 @@ Stckr.prototype.removeTrack = function(id) {
   if (this.stack.length <= 0) return;
   this.disable();
 
-  var toRemove = this.element.selectAll('.track').filter((t)=>{return t.trackId === id;});
+  var toRemove = this.element.selectAll('.track').filter((t) => { return t.trackId === id; });
 
   this.stack.forEach(function(s) {
     if (s.order > toRemove.datum().order) s.order --;
@@ -152,68 +149,65 @@ Stckr.prototype.removeTrack = function(id) {
  * Rebinds the stack data structure to the DOM
  */
 Stckr.prototype._bind = function() {
-  var tracks = this.element.selectAll('.track');
   var width = this.width();
   this.recalc();
 
-  tracks.data(this.stack)
-
-  tracks.data(this.stack)
+  this.element.selectAll('.track')
+    .data(this.stack)
     .style('width', width + 'px')
     .transition().duration(800)
-    .style('top', function(d) { return d.sy; })
-    .style('height', function(d) { return d.height; });
+    .style('top', (d) => { return (d.sy || 0) + 'px'; })
+    .style('height', (d) => { return (d.height || 0) + 'px'; });
 };
 
 
 Stckr.prototype.disable = function() {
-  var tracks = this.element.selectAll('.track');
-  var cancelFn = d3.behavior.drag()
-    .on('dragstart', null)
-    .on('drag', null)
-    .on('dragend', null);
-  tracks.call(cancelFn);
+  // Removing the '.drag' namespace detaches all listeners installed by d3.drag
+  this.element.selectAll('.track').on('.drag', null);
   this.enabled = false;
-}
+};
 
 Stckr.prototype.enable = function() {
   var tracks = this.element.selectAll('.track');
   var _this = this;
 
-  var drag = d3.behavior.drag()
-    .on('dragstart', function(d) {
-      var target = d3.select(d3.event.sourceEvent.target);
-      if (target.classed('track-handle') !== true && _this.useDragHandle) return;
+  var drag = d3.drag()
+    .on('start', function(event, d) {
+      var target = d3.select(event.sourceEvent.target);
+      if (_this.useDragHandle === true && target.classed('track-handle') !== true) return;
 
       d.active = true;
       d3.select(this).classed('active-track', true);
     })
-    .on('drag', function(d) {
+    .on('drag', function(event, d) {
       if (d.active === false) return;
 
-      var ey = d3.event.dy;
-      d.dy += ey;
-      d.direction = ey;
+      d.dy += event.dy;
+      d.direction = event.dy;
 
-      d3.select(this).style('-webkit-transform', 'translate(' + 0 + 'px,' + d.dy + 'px)')
+      d3.select(this)
+        .style('transform', 'translate(' + 0 + 'px,' + d.dy + 'px)')
         .style('z-index', 10);
       _this.reorder();
     })
-    .on('dragend', function(d) {
+    .on('end', function(event, d) {
       if (d.active === false) return;
 
       d.dy = 0;
       d.direction = 0;
 
       d.active = false;
-      d3.select(this).classed('active-track', false);
-      d3.select(this).style('-webkit-transform', 'translate(' + 0 + 'px,' + d.dy + 'px)')
+      d3.select(this)
+        .classed('active-track', false)
+        .style('transform', 'translate(' + 0 + 'px,' + d.dy + 'px)')
         .style('z-index', 1);
 
       _this.recalc();
-      _this.element.selectAll('.track').style('top', function(d) { return d.sy; });
+      _this.element.selectAll('.track')
+        .style('top', (t) => { return (t.sy || 0) + 'px'; });
       _this.dragEndFn();
-    })
+    });
+
   tracks.call(drag);
   this.enabled = true;
 };
@@ -221,7 +215,6 @@ Stckr.prototype.enable = function() {
 
 Stckr.prototype.reorder = function() {
   var active = this.element.select('.active-track').datum();
-  var stack = this.stack;
   var _this = this;
 
   if (!active) return;
@@ -234,10 +227,9 @@ Stckr.prototype.reorder = function() {
     _this.recalc();
     _this.element.selectAll('.track')
       .filter(function(d) { return d.trackId !== current.trackId; })
-      .style('top', function(d) { return d.sy; });
+      .style('top', function(d) { return (d.sy || 0) + 'px'; });
     current.direction = 0;
   }
-
 
 
   if (active.direction < 0) { // Moving up
@@ -249,12 +241,12 @@ Stckr.prototype.reorder = function() {
     if (active.sy + active.dy > target.sy + 0.5*targetHeight) return;
     swap(active, target);
   } else { // Moving down
-    var checkId = active.order + 1;
-    if (checkId >= this.stack.length) return;
-    var target = _this.getByOrder(checkId);
-    var targetHeight = target.weight * _this.baseHeight;
+    var nextId = active.order + 1;
+    if (nextId >= this.stack.length) return;
+    var next = _this.getByOrder(nextId);
+    var nextHeight = next.weight * _this.baseHeight;
 
-    if (active.sy + active.dy + 0.5*targetHeight < target.sy) return;
-    swap(active, target);
+    if (active.sy + active.dy + 0.5*nextHeight < next.sy) return;
+    swap(active, next);
   }
 };
