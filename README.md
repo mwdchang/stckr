@@ -1,11 +1,9 @@
 # stckr
 A flexible, drag-and-drop enabled stack widget. stckr is API driven, with the goal of keeping thing simple of customizable. stckr is based on D3 for data binding, animation and DOM selections.
 
-Requires [D3 v7+](https://d3js.org/).
-
 ![](stckr.gif)
 
-[example](http://bl.ocks.org/mwdchang/7f4798fe392949595bb1b963060eded5/bed637c386a229f28aa81fd7cd66524db1e5f716)
+
 
 ## Basic Usage
 ```
