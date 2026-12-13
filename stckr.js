@@ -27,8 +27,19 @@ function Stckr(element, config) {
     return this.stack.findIndex((t) => t.trackId === id);
   };
 
-  this.height = () => { return parseFloat(this.element.style('height')) || 0; };
-  this.width = () => { return parseFloat(this.element.style('width')) || 0; };
+  // Measure the content box so the widget works regardless of box-sizing
+  this.width = () => {
+    var node = this.element.node();
+    var style = window.getComputedStyle(node);
+    return node.clientWidth -
+      parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  };
+  this.height = () => {
+    var node = this.element.node();
+    var style = window.getComputedStyle(node);
+    return node.clientHeight -
+      parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  };
 }
 
 

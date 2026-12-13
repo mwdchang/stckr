@@ -1,89 +1,324 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stckr — a drag-and-drop stacked grid</title>
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.2/dist/d3.min.js"></script>
 <script src="stckr.js"></script>
 <link rel="stylesheet" href="stckr.css">
 <style>
-body {
-  margin: 1rem;
-  font-family: Tahoma;
-}
+  :root {
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: rgba(148, 163, 184, 0.35);
+  }
 
-button {
-  padding: 0.25rem;
-  margin: 0.25rem;
-}
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    padding: 2.5rem 1.25rem;
+    color: var(--ink);
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+      "Helvetica Neue", Arial, sans-serif;
+    background:
+      radial-gradient(1100px 520px at 15% -10%, #e0e7ff 0%, rgba(224, 231, 255, 0) 60%),
+      radial-gradient(900px 480px at 105% 5%, #fae8ff 0%, rgba(250, 232, 255, 0) 55%),
+      #f8fafc;
+  }
+
+  /* auto margins center the card but never clip it on short screens */
+  .demo {
+    width: 100%;
+    max-width: 620px;
+    margin: auto;
+  }
+
+  .hero {
+    margin: 0 0 1.25rem;
+    padding: 0 0.25rem;
+  }
+
+  .hero h1 {
+    margin: 0;
+    font-size: 2.25rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    color: var(--ink);
+  }
+
+  .hero p {
+    margin: 0.5rem 0 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  .panel {
+    padding: 1rem;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 0.5rem;
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow:
+      0 30px 60px -30px rgba(15, 23, 42, 0.35),
+      0 2px 8px rgba(15, 23, 42, 0.06);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .btn {
+    appearance: none;
+    padding: 0.48rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.25rem;
+    background: #fff;
+    color: #334155;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    transition:
+      transform 0.15s ease,
+      box-shadow 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .btn:hover {
+    transform: translateY(-1px);
+    border-color: #c7d2fe;
+    color: #3730a3;
+    box-shadow: 0 4px 10px -4px rgba(49, 46, 129, 0.35);
+  }
+
+  .btn:active {
+    transform: translateY(0);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  }
+
+  .btn:focus-visible {
+    outline: 2px solid #6366f1;
+    outline-offset: 2px;
+  }
+
+  .btn.primary {
+    border-color: transparent;
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    color: #fff;
+    box-shadow: 0 8px 18px -8px rgba(79, 70, 229, 0.75);
+  }
+
+  .btn.primary:hover {
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 12px 22px -8px rgba(79, 70, 229, 0.85);
+  }
+
+  /* Let the widget fill the panel and be a little taller */
+  .stckr {
+    width: auto;
+    height: 340px;
+  }
+
+  .status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 0.85rem;
+    padding: 0 0.25rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+
+  .status .label {
+    color: #475569;
+    font-weight: 600;
+  }
+
+  .status .sep {
+    color: #cbd5e1;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    padding: 0.15rem 0.4rem;
+    border: 1px solid #e0e7ff;
+    border-radius: 0.25rem;
+    background: #eef2ff;
+    color: #4338ca;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
 </style>
 </head>
 <body>
-  <p>This is a stacked-grid test. Drag each track up/down to swap their positions.</p>
-  <button onclick="addTrack()">Add track</button>
-  <button onclick="removeTrack()">Remove track</button>
-  <button onclick="toggleFit()" id="fitBtn">Use default sizes</button>
-  <button onclick="random()">Randomize</button>
-  <button onclick="orderById()">By Id</button>
-  <div class="stckr">
-  </div>
-</body>
+  <main class="demo">
+    <header class="hero">
+      <h1>stckr</h1>
+      <p>A drag-and-drop stacked grid. Grab a track and drag it up or down to swap it with its neighbour.</p>
+    </header>
+
+    <section class="panel">
+      <div class="toolbar">
+        <button type="button" class="btn primary" id="addBtn">+ Add</button>
+        <button type="button" class="btn" id="removeBtn">− Remove</button>
+        <button type="button" class="btn" id="shuffleBtn">Shuffle</button>
+        <button type="button" class="btn" id="orderBtn">Order by ID</button>
+        <button type="button" class="btn" id="fitBtn">Enable scroll</button>
+      </div>
+
+      <div class="stckr"></div>
+
+      <div class="status" aria-live="polite">
+        <span class="label" id="count">0 tracks</span>
+        <span class="sep">·</span>
+        <span class="label">order</span>
+        <span class="chips" id="chips"></span>
+      </div>
+    </section>
+  </main>
+
 <script>
-var stckr = new Stckr( d3.select('.stckr'), {
-  // useDragHandle: true,
-  dragEndFn: function() { console.log(stckr.stack.map(function(s){return s.order;})); }
-});
-var c = 0;
-stckr.addTrack(++c);
-stckr.modifyTrackWeight(0, 2);
-stckr.addTrack(++c);
-stckr.modifyTrackWeight(1, 1);
-stckr.addTrack(++c);
-stckr.modifyTrackWeight(2, 2);
-stckr.addTrack(++c);
-stckr.modifyTrackWeight(3, 1);
-stckr.addTrack(++c);
-stckr.modifyTrackWeight(4, 2);
-stckr.enable();
+(function() {
+  'use strict';
 
-function fit() { stckr.setWeightThreshold(0); }
+  var stckr = new Stckr(d3.select('.stckr'), {
+    // useDragHandle: true,
+    dragEndFn: function() { updateStatus(); }
+  });
 
-function scroll() { stckr.setWeightThreshold(8); }
+  // Handy for poking at the API from the console
+  window.stckr = stckr;
 
-function addTrack() { stckr.addTrack(++c); }
+  var nextLabel = 0;
 
-function random() {
-  var orders = stckr.stack.map( function(d) { return { trackId: d.trackId, order: d.order}; })
+  // Colour tracks from D3's schemePaired palette
+  var trackColor = d3.scaleOrdinal(d3.schemePaired);
 
-  for (var i=0; i < 10; i++) {
-    var a = Math.floor(Math.random()*(stckr.stack.length-1));
-    var b = Math.floor(Math.random()*(stckr.stack.length-1));
-    console.log(a, b);
-    var t = orders[a].order
-    orders[a].order = orders[b].order;
-    orders[b].order = t;
+  function luminance(c) {
+    function channel(v) {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
   }
-  stckr.modifyOrders(orders);
-}
 
-
-function orderById() {
-  var orders = stckr.stack
-    .map( function(d) { return { trackId: d.trackId, order: d.trackId}; });
-  console.log(orders);
-  stckr.modifyOrders(orders);
-}
-
-function removeTrack() {
-  stckr.removeTrack( stckr.getByOrder(0).trackId );
-}
-
-function toggleFit() {
-  if (stckr.weightThreshold !== 0) {
-    stckr.setWeightThreshold(0);
-    d3.select('#fitBtn').text('Use default sizes');
-  } else {
-    stckr.setWeightThreshold(7);
-    d3.select('#fitBtn').text('Fit all items');
+  function readableInk(hex) {
+    var bg = luminance(d3.color(hex));
+    var dark = luminance(d3.color('#1e293b'));
+    var onWhite = 1.05 / (bg + 0.05);
+    var onDark = (Math.max(bg, dark) + 0.05) / (Math.min(bg, dark) + 0.05);
+    return onDark >= onWhite ? '#1e293b' : '#ffffff';
   }
-}
 
+  function paintTracks() {
+    d3.selectAll('.stckr .track')
+      .style('--track-color', function(d) { return trackColor(d.trackId); })
+      .style('--track-ink', function(d) { return readableInk(trackColor(d.trackId)); });
+  }
+
+  function addTrack() {
+    stckr.addTrack(++nextLabel);
+    paintTracks();
+    updateStatus();
+  }
+
+  function removeTrack() {
+    var first = stckr.getByOrder(0);
+    if (!first) return;
+    stckr.removeTrack(first.trackId);
+    updateStatus();
+  }
+
+  function shuffle() {
+    var ids = d3.shuffle(stckr.stack.map(function(t) { return t.trackId; }));
+    stckr.modifyOrders(ids.map(function(id, i) {
+      return { trackId: id, order: i };
+    }));
+    updateStatus();
+  }
+
+  function orderById() {
+    var byId = stckr.stack
+      .slice()
+      .sort(function(a, b) { return a.trackId - b.trackId; });
+    stckr.modifyOrders(byId.map(function(t, i) {
+      return { trackId: t.trackId, order: i };
+    }));
+    updateStatus();
+  }
+
+  function toggleFit() {
+    var btn = document.getElementById('fitBtn');
+    if (stckr.weightThreshold !== 0) {
+      stckr.setWeightThreshold(0);
+      btn.textContent = 'Enable scroll';
+    } else {
+      stckr.setWeightThreshold(7);
+      btn.textContent = 'Fit all tracks';
+    }
+    updateStatus();
+  }
+
+  function updateStatus() {
+    var orderedNodes = d3.selectAll('.stckr .track').nodes()
+      .slice()
+      .sort(function(a, b) { return a.__data__.order - b.__data__.order; });
+
+    d3.select('#chips')
+      .selectAll('span.chip')
+      .data(orderedNodes)
+      .join('span')
+      .attr('class', 'chip')
+      .text(function(node) { return node.textContent.trim(); });
+
+    d3.select('#count').text(
+      stckr.stack.length + (stckr.stack.length === 1 ? ' track' : ' tracks')
+    );
+  }
+
+  document.getElementById('addBtn').addEventListener('click', addTrack);
+  document.getElementById('removeBtn').addEventListener('click', removeTrack);
+  document.getElementById('shuffleBtn').addEventListener('click', shuffle);
+  document.getElementById('orderBtn').addEventListener('click', orderById);
+  document.getElementById('fitBtn').addEventListener('click', toggleFit);
+
+  // Seed the demo with five weighted tracks
+  addTrack();
+  stckr.modifyTrackWeight(0, 2);
+  addTrack();
+  stckr.modifyTrackWeight(1, 1);
+  addTrack();
+  stckr.modifyTrackWeight(2, 2);
+  addTrack();
+  stckr.modifyTrackWeight(3, 1);
+  addTrack();
+  stckr.modifyTrackWeight(4, 2);
+  updateStatus();
+})();
 </script>
+</body>
 </html>
